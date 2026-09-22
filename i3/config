@@ -119,10 +119,10 @@ bindsym $mod+Shift+d exec --no-startup-id rofi -show run
 bindsym $mod+Tab     exec --no-startup-id rofi -show window
 
 # Fullscreen screenshot with scrot (Print Screen key)
-bindsym Print exec --no-startup-id scrot ~/Pictures/screenshot_%Y-%m-%d_%H-%M-%S.png
+bindsym Print exec --no-startup-id scrot ~/Pictures/screenshots/%Y-%m-%d_%H-%M-%S.png
 
 # Select area screenshot with maim (Mod+Shift+s)
-bindsym $mod+Shift+Print exec --no-startup-id maim -s ~/Pictures/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png
+bindsym $mod+Shift+Print exec --no-startup-id maim -s ~/Pictures/screenshots/$(date +%Y-%m-%d_%H-%M-%S).png
 
 # change focus
 
