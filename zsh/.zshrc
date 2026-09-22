@@ -86,6 +86,7 @@ function tn() {
   elif $detach; then
     tmux attach-session -t "$name"
   fi
+  tmux kill-pane -t ${orig}
 }
 alias tn=" tn"
 ta() {
