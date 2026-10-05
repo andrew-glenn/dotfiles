@@ -11,6 +11,9 @@ setopt HIST_IGNORE_SPACE
 setopt HIST_REDUCE_BLANKS
 setopt HIST_VERIFY
 
+# Everything below is interactive-only.
+[[ -o interactive ]] || return
+
 (( $+commands[nvim] )) && export EDITOR=nvim || export EDITOR=vim
 
 # p10k instant prompt (must be first — before any console output)
@@ -19,6 +22,9 @@ if [[ -z "$SKIP_OMZ" ]]; then
     source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
   fi
 fi
+
+# Underline cursor (after p10k instant prompt to avoid console output warnings)
+[[ -t 1 ]] && echo -ne '\e[4 q'
 
 # helper functions
 
@@ -106,15 +112,17 @@ s() {
   [[ -n "${TMUX}" ]] && tmux switch-client -t "${session}" || tmux attach -t "${session}"
 }
 
-kf() {
-  local sel
-  sel=$(command kfind --pick "${1:-.}") || return
-  [ -n "$sel" ] && cd "$sel" && kcc
-}
+if (( $+commands[kfind] )); then
+  kf() {
+    local sel
+    sel=$(command kfind --pick "${1:-.}") || return
+    [ -n "$sel" ] && cd "$sel" && kcc
+  }
 
-kfn() { command kfind note "$*"; }
-kfp() { command kfind pin; }
-kfu() { command kfind unpin; }
+  kfn() { command kfind note "$*"; }
+  kfp() { command kfind pin; }
+  kfu() { command kfind unpin; }
+fi
 
 # Termcap stuff
 export LESS_TERMCAP_mb=$'\e[1;32m'
@@ -126,8 +134,6 @@ export LESS_TERMCAP_ue=$'\e[0m'
 export LESS_TERMCAP_us=$'\e[1;4;31m'
 
 # Terminal / tool stuff
-export TERM=xterm-256color
-export MISE_SHELL=zsh
 
 # PATH updates, if path exists. 
 update_path_if_exists /opt/homebrew/bin
@@ -168,12 +174,10 @@ source_if_exists ${HOME}/.zshrc.local
 # conditional alias
 [[ -f ${DOTFILES_GIT_REPO}/scripts/claude-sandbox.sh && ! -e ${HOME}/.config/claude-local-only ]] && alias claude="${DOTFILES_GIT_REPO}/scripts/claude-sandbox.sh"
 
-[[ -f /usr/bin/nvim ]] && alias vim=/usr/bin/nvim
 # aliases
 alias ll="ls -lah"
 # hooks
-# silence direnv status lines (stderr) while keeping the env eval (stdout)
-eval "$(direnv hook zsh | sed 's| export zsh)| export zsh 2>/dev/null)|')"
+(( $+commands[direnv] )) && eval "$(direnv hook zsh)"
 
 pyenv_if_exists
 
