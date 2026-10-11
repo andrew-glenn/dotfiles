@@ -36,14 +36,14 @@ local C64 = {
   bg_h1    = "#0a1a11", -- H1 heading background wash
   bg_h2    = "#07140d", -- H2 heading background wash
 
-  -- Muted-lime brightness tiers (yellow-green, not emerald). Body is a
-  -- comfortable muted lime; the bright tier is vivid so bold/headings clearly
-  -- pop against the body.
-  green    = "#9ccf5a", -- body text — slightly muted lime
-  green_hi = "#caf26b", -- bright lime: headings / strong emphasis (pops)
-  green_md = "#b4e35f", -- medium-bright lime: secondary headings / structure
-  green_lo = "#6f9a3e", -- dim lime: punctuation / conceal / borders / muted
-  green_dim = "#536f32", -- dimmest lime: comments / meta
+  -- Clean lime brightness tiers: a crisp, green-dominant lime (NOT the murky
+  -- olive/yellow-green of before). Hue sits firmly in green with just enough
+  -- yellow to read as lime; bright tier is vivid so bold/headings pop.
+  green    = "#5ee04f", -- body text — clean lime green
+  green_hi = "#8dff6a", -- bright lime: headings / strong emphasis (pops)
+  green_md = "#72f05a", -- medium-bright lime: secondary headings / structure
+  green_lo = "#3f9c3a", -- dim lime: punctuation / conceal / borders / muted
+  green_dim = "#2f7030", -- dimmest lime: comments / meta
 
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
@@ -133,7 +133,7 @@ local function apply_c64()
   -- Annotated spans (text that has a sidecar note). A clearly-visible lime
   -- highlighter swipe: lifted lime-tinted background with dark text on top,
   -- like a real highlighter mark, so annotated text is obvious.
-  set("NotesAnnotation", { bg = "#3a4a16", fg = "#eaffc0", bold = true })
+  set("NotesAnnotation", { bg = "#1f4a1c", fg = "#d6ffcf", bold = true })
   set("NotesSign", { fg = C64.amber }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.green_md })
