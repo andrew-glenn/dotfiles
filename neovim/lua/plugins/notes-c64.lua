@@ -127,6 +127,7 @@ local function apply_c64()
   -- Annotated spans (text that has a sidecar note). A soft highlight behind
   -- the span, like a highlighter swipe, plus a float used by the popover.
   set("NotesAnnotation", { bg = "#243024", fg = C64.gold })
+  set("NotesSign", { fg = C64.gold }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.cyan })
   set("NotesPopoverTitle",  { bg = C64.bg_alt, fg = C64.cyan_hi, bold = true })
@@ -191,6 +192,9 @@ end
 
 -- Track whether we've swapped into C64 mode so we can restore on leaving notes.
 local saved_colorscheme = nil
+-- Set while a notes popover/overlay float is on screen, so transient window
+-- focus changes don't trip the "left notes -> restore theme" teardown.
+local notes_overlay_active = false
 
 -- Forward declaration: defined with the annotation subsystem below, but called
 -- here so opening a notes doc rebuilds its highlight anchors from the sidecar.
@@ -212,6 +216,11 @@ local function enter_c64()
 end
 
 local function leave_c64()
+  -- Don't tear down while a notes float (popover/list) is up: those steal
+  -- focus briefly and would otherwise restore the original theme mid-read.
+  if notes_overlay_active then
+    return
+  end
   close_zen()
   if saved_colorscheme then
     pcall(vim.cmd.colorscheme, saved_colorscheme)
@@ -438,7 +447,9 @@ refresh_note_anchors = function(buf)
         end_col = ecol0,
         hl_group = "NotesAnnotation",
         hl_mode = "combine",
-        sign_text = nil,
+        -- Subtle gutter indicator: a colored pipe on the note's start line.
+        sign_text = "▍",
+        sign_hl_group = "NotesSign",
         priority = 200,
       })
       if ok then
@@ -508,8 +519,14 @@ local function show_popover()
 
   local pbuf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(pbuf, 0, -1, false, lines)
-  vim.bo[pbuf].filetype = "markdown"
+  -- Deliberately NOT markdown filetype: that triggers render-markdown/zen
+  -- machinery and, in practice, a colorscheme reset. Plain scratch is enough;
+  -- we colorize the float ourselves via winhighlight.
   vim.bo[pbuf].modifiable = false
+  vim.bo[pbuf].buftype = "nofile"
+
+  -- Guard: a notes float is now on screen. Clear it when the float closes.
+  notes_overlay_active = true
 
   local win = vim.api.nvim_open_win(pbuf, false, {
     relative = "cursor",
@@ -524,18 +541,28 @@ local function show_popover()
   })
   vim.wo[win].winhighlight =
     "Normal:NotesPopover,FloatBorder:NotesPopoverBorder,FloatTitle:NotesPopoverTitle"
-  vim.wo[win].conceallevel = 2
   vim.wo[win].wrap = true
 
-  -- Dismiss on the next cursor move or buffer leave.
-  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
-    once = true,
-    callback = function()
-      if vim.api.nvim_win_is_valid(win) then
-        vim.api.nvim_win_close(win, true)
-      end
-    end,
-  })
+  local closed = false
+  local function dismiss()
+    if closed then
+      return
+    end
+    closed = true
+    notes_overlay_active = false
+    if vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_win_close(win, true)
+    end
+  end
+
+  -- Dismiss on the next cursor move or buffer leave. Deferred one tick so the
+  -- cursor move that *opened* the popover doesn't instantly close it.
+  vim.schedule(function()
+    vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
+      once = true,
+      callback = dismiss,
+    })
+  end)
 end
 
 -- Jump to the next/prev annotated range relative to the cursor.
@@ -590,28 +617,46 @@ local function list_notes()
     vim.notify("No notes for this doc.", vim.log.levels.INFO)
     return
   end
+  local doc = vim.api.nvim_buf_get_name(buf)
+  -- Build picker items. snacks expects each item to carry `text` (what is
+  -- searched/shown) plus optional `file`/`pos` for jumping. `pos` is {row,col}.
   local items = {}
-  for _, n in ipairs(notes) do
+  for i, n in ipairs(notes) do
     local preview = (n.body[1] or ""):sub(1, 60)
+    local lnum = n.srow or 1
+    if n.mark_id then
+      local p = vim.api.nvim_buf_get_extmark_by_id(buf, ns, n.mark_id, {})
+      if p and p[1] then
+        lnum = p[1] + 1
+      end
+    end
     items[#items + 1] = {
+      idx = i,
       text = (n.range or "?") .. "  " .. preview,
-      lnum = n.srow or 1,
-      note = n,
+      file = doc,
+      pos = { lnum, (n.scol and n.scol > 0) and n.scol - 1 or 0 },
+      lnum = lnum,
     }
   end
+
   local ok, snacks = pcall(require, "snacks")
   if ok and snacks.picker then
     snacks.picker.pick({
+      source = "notes",
       title = "Notes in this doc",
       items = items,
+      -- Format must return a list of {text, hlgroup} segments, not the item.
       format = function(item)
-        return { { item.text, "NotesPopover" } }
+        return { { item.text or "", "SnacksPickerLabel" } }
       end,
+      -- confirm gets (picker, item); jump then close.
       confirm = function(picker, item)
         picker:close()
         if item and item.lnum then
-          vim.api.nvim_win_set_cursor(0, { item.lnum, 0 })
-          vim.cmd("normal! zz")
+          vim.schedule(function()
+            vim.api.nvim_win_set_cursor(0, { item.lnum, 0 })
+            vim.cmd("normal! zz")
+          end)
         end
       end,
     })
