@@ -36,14 +36,14 @@ local C64 = {
   bg_h1    = "#0a1a11", -- H1 heading background wash
   bg_h2    = "#07140d", -- H2 heading background wash
 
-  -- Clean lime brightness tiers: a crisp, green-dominant lime (NOT the murky
-  -- olive/yellow-green of before). Hue sits firmly in green with just enough
-  -- yellow to read as lime; bright tier is vivid so bold/headings pop.
-  green    = "#5ee04f", -- body text — clean lime green
-  green_hi = "#8dff6a", -- bright lime: headings / strong emphasis (pops)
-  green_md = "#72f05a", -- medium-bright lime: secondary headings / structure
-  green_lo = "#3f9c3a", -- dim lime: punctuation / conceal / borders / muted
-  green_dim = "#2f7030", -- dimmest lime: comments / meta
+  -- Lime tiers anchored to the terminal's own green. Body matches the ZSH/
+  -- p10k prompt green (Kitty hacker theme color2 #78e038); the bright tier
+  -- runs toward color10 #90f050 and a touch beyond so bold/headings pop.
+  green    = "#78e038", -- body text — the prompt green (Kitty color2)
+  green_hi = "#a6ff5a", -- bright lime: headings / strong emphasis (a touch brighter)
+  green_md = "#90f050", -- medium-bright lime: structure (Kitty color10)
+  green_lo = "#4f9426", -- dim lime: punctuation / conceal / borders / muted
+  green_dim = "#3a6e1e", -- dimmest lime: comments / meta
 
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
@@ -133,7 +133,7 @@ local function apply_c64()
   -- Annotated spans (text that has a sidecar note). A clearly-visible lime
   -- highlighter swipe: lifted lime-tinted background with dark text on top,
   -- like a real highlighter mark, so annotated text is obvious.
-  set("NotesAnnotation", { bg = "#1f4a1c", fg = "#d6ffcf", bold = true })
+  set("NotesAnnotation", { bg = "#2d4f14", fg = "#e6ffc0", bold = true })
   set("NotesSign", { fg = C64.amber }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.green_md })
