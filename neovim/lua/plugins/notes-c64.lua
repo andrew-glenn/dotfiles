@@ -50,6 +50,11 @@ local C64 = {
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
   aside    = "#c98a3c", -- `// ...` personal margin notes (muted amber)
+  -- Emphasis accent: cyan for headings / bold / italic, so emphasis reads as a
+  -- distinct color against the Matrix-green body (not just brighter green).
+  cyan     = "#00e5ff", -- headings / strong / emphasis
+  cyan_hi  = "#7bf2ff", -- brightest cyan (H1 / strong)
+  cyan_lo  = "#15a3b3", -- dim cyan (lower headings / subtle emphasis)
 }
 
 local function apply_c64()
@@ -73,25 +78,25 @@ local function apply_c64()
 
   -- Generic syntax groups (markdown inline tokens often map through these).
   -- All green tiers; links are the one accent.
-  set("Title",         { fg = C64.green_hi, bold = true })
+  set("Title",         { fg = C64.cyan_hi, bold = true })
   set("Special",       { fg = C64.green_md })
   set("String",        { fg = C64.green })
   set("Identifier",    { fg = C64.green })
   set("Statement",     { fg = C64.green_md, bold = true })
   set("Underlined",    { fg = C64.amber, underline = true })
 
-  -- Treesitter markdown groups. Structure is differentiated by green
-  -- BRIGHTNESS + bold/italic (terminal-mono feel). Links are the only accent;
-  -- inline code is distinguished by its background, not a different hue.
-  set("@markup.heading.1.markdown", { fg = C64.green_hi, bold = true })
-  set("@markup.heading.2.markdown", { fg = C64.green_md, bold = true })
-  set("@markup.heading.3.markdown", { fg = C64.green_md })
-  set("@markup.heading.4.markdown", { fg = C64.green, bold = true })
-  set("@markup.heading.5.markdown", { fg = C64.green, italic = true })
-  set("@markup.heading.6.markdown", { fg = C64.green_lo })
-  set("@markup.heading",            { fg = C64.green_md, bold = true })
-  set("@markup.strong",             { fg = C64.green_hi, bold = true })
-  set("@markup.italic",             { fg = C64.green, italic = true })
+  -- Treesitter markdown groups. Headings + bold + italic use the CYAN accent
+  -- so emphasis reads as a distinct color against the green body. Body text,
+  -- code, lists and quotes stay green. Links are amber.
+  set("@markup.heading.1.markdown", { fg = C64.cyan_hi, bold = true })
+  set("@markup.heading.2.markdown", { fg = C64.cyan, bold = true })
+  set("@markup.heading.3.markdown", { fg = C64.cyan })
+  set("@markup.heading.4.markdown", { fg = C64.cyan, bold = true })
+  set("@markup.heading.5.markdown", { fg = C64.cyan_lo, italic = true })
+  set("@markup.heading.6.markdown", { fg = C64.cyan_lo })
+  set("@markup.heading",            { fg = C64.cyan, bold = true })
+  set("@markup.strong",             { fg = C64.cyan_hi, bold = true })
+  set("@markup.italic",             { fg = C64.cyan, italic = true })
   set("@markup.strikethrough",      { fg = C64.green_lo, strikethrough = true })
   set("@markup.raw",                { fg = C64.green_hi, bg = C64.bg_alt })
   set("@markup.raw.block.markdown", { fg = C64.green, bg = C64.bg_alt })
@@ -108,16 +113,16 @@ local function apply_c64()
 
   -- render-markdown.nvim surfaces: tint each heading level + its background
   -- wash to match the treesitter colors, so rendered mode and raw mode agree.
-  set("RenderMarkdownH1",     { fg = C64.green_hi, bold = true })
-  set("RenderMarkdownH2",     { fg = C64.green_md, bold = true })
-  set("RenderMarkdownH3",     { fg = C64.green_md })
-  set("RenderMarkdownH4",     { fg = C64.green, bold = true })
-  set("RenderMarkdownH5",     { fg = C64.green, italic = true })
-  set("RenderMarkdownH6",     { fg = C64.green_lo })
-  set("RenderMarkdownH1Bg",   { fg = C64.green_hi, bg = C64.bg_h1, bold = true })
-  set("RenderMarkdownH2Bg",   { fg = C64.green_md, bg = C64.bg_h2, bold = true })
-  set("RenderMarkdownH3Bg",   { fg = C64.green_md, bg = C64.bg_alt })
-  set("RenderMarkdownH4Bg",   { fg = C64.green, bg = C64.bg_alt })
+  set("RenderMarkdownH1",     { fg = C64.cyan_hi, bold = true })
+  set("RenderMarkdownH2",     { fg = C64.cyan, bold = true })
+  set("RenderMarkdownH3",     { fg = C64.cyan })
+  set("RenderMarkdownH4",     { fg = C64.cyan, bold = true })
+  set("RenderMarkdownH5",     { fg = C64.cyan_lo, italic = true })
+  set("RenderMarkdownH6",     { fg = C64.cyan_lo })
+  set("RenderMarkdownH1Bg",   { fg = C64.cyan_hi, bg = C64.bg_h1, bold = true })
+  set("RenderMarkdownH2Bg",   { fg = C64.cyan, bg = C64.bg_h2, bold = true })
+  set("RenderMarkdownH3Bg",   { fg = C64.cyan, bg = C64.bg_alt })
+  set("RenderMarkdownH4Bg",   { fg = C64.cyan, bg = C64.bg_alt })
   set("RenderMarkdownCode",        { bg = C64.bg_alt })
   set("RenderMarkdownCodeInline",  { fg = C64.green_hi, bg = C64.bg_alt })
   set("RenderMarkdownBullet", { fg = C64.green_lo })
