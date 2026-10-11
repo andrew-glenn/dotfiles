@@ -36,12 +36,14 @@ local C64 = {
   bg_h1    = "#0a1a11", -- H1 heading background wash
   bg_h2    = "#07140d", -- H2 heading background wash
 
-  -- Green brightness tiers (the whole "palette" is really these):
-  green    = "#46c266", -- body text — calmer phosphor green
-  green_hi = "#8bf0a6", -- bright: headings / strong emphasis
-  green_md = "#5fe086", -- medium-bright: secondary headings / structure
-  green_lo = "#2f7d4b", -- dim: punctuation / conceal / borders / muted
-  green_dim = "#245f3a", -- dimmest: comments / meta
+  -- Muted-lime brightness tiers (yellow-green, not emerald). Body is a
+  -- comfortable muted lime; the bright tier is vivid so bold/headings clearly
+  -- pop against the body.
+  green    = "#9ccf5a", -- body text — slightly muted lime
+  green_hi = "#caf26b", -- bright lime: headings / strong emphasis (pops)
+  green_md = "#b4e35f", -- medium-bright lime: secondary headings / structure
+  green_lo = "#6f9a3e", -- dim lime: punctuation / conceal / borders / muted
+  green_dim = "#536f32", -- dimmest lime: comments / meta
 
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
@@ -128,9 +130,10 @@ local function apply_c64()
   -- Personal `// ...` margin notes (see enter_c64 for the syntax match).
   set("NotesAside", { fg = C64.aside, italic = true })
 
-  -- Annotated spans (text that has a sidecar note). A dark green highlighter
-  -- swipe behind the span, plus the float used by the popover (all green).
-  set("NotesAnnotation", { bg = "#123020", fg = C64.green_hi })
+  -- Annotated spans (text that has a sidecar note). A clearly-visible lime
+  -- highlighter swipe: lifted lime-tinted background with dark text on top,
+  -- like a real highlighter mark, so annotated text is obvious.
+  set("NotesAnnotation", { bg = "#3a4a16", fg = "#eaffc0", bold = true })
   set("NotesSign", { fg = C64.amber }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.green_md })
