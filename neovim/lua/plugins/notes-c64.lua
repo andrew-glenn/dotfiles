@@ -564,6 +564,16 @@ local function show_popover()
     "Normal:NotesPopover,FloatBorder:NotesPopoverBorder,FloatTitle:NotesPopoverTitle"
   vim.wo[win].wrap = true
 
+  -- Keys we temporarily override in the DOC buffer to close the popover, so
+  -- q/<Esc> work even though focus stays in the doc (glance mode). We restore
+  -- any prior buffer-local mappings on dismiss.
+  local docbuf = buf
+  local override_keys = { "q", "<Esc>" }
+  local saved_maps = {}
+  for _, k in ipairs(override_keys) do
+    saved_maps[k] = vim.fn.maparg(k, "n", false, true)
+  end
+
   local closed = false
   local function dismiss()
     if closed then
@@ -571,17 +581,37 @@ local function show_popover()
     end
     closed = true
     notes_overlay_active = false
+    -- Restore the doc buffer's original q/<Esc> mappings.
+    for _, k in ipairs(override_keys) do
+      pcall(vim.keymap.del, "n", k, { buffer = docbuf })
+      local m = saved_maps[k]
+      if m and m.rhs then
+        vim.fn.mapset("n", false, m)
+      end
+    end
     if vim.api.nvim_win_is_valid(win) then
       vim.api.nvim_win_close(win, true)
     end
   end
 
-  -- Dismiss on the next cursor move or buffer leave. Deferred one tick so the
-  -- cursor move that *opened* the popover doesn't instantly close it.
+  -- q and <Esc> close the popover, bound both in the doc (for glance mode) and
+  -- on the popover buffer (if the user focuses it).
+  for _, k in ipairs(override_keys) do
+    vim.keymap.set("n", k, dismiss, { buffer = docbuf, nowait = true, silent = true })
+    vim.keymap.set("n", k, dismiss, { buffer = pbuf, nowait = true, silent = true })
+  end
+
+  -- Dismiss on the next cursor move in the DOC or buffer leave. Deferred one
+  -- tick so the cursor move that *opened* the popover doesn't instantly close
+  -- it. Moving/scrolling inside the popover itself does not dismiss.
   vim.schedule(function()
     vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
       once = true,
-      callback = dismiss,
+      callback = function()
+        if vim.api.nvim_get_current_win() ~= win then
+          dismiss()
+        end
+      end,
     })
   end)
 end
