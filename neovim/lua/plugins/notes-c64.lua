@@ -25,14 +25,15 @@ local NOTES_DIR = vim.fn.expand("~/.config/notes")
 -- emphasis, quotes) picks up a small curated accent set tuned for this bg.
 -- ---------------------------------------------------------------------------
 local C64 = {
-  -- Phosphor-green monochrome base
-  bg       = "#0a0f0a", -- near-black with a faint green cast
-  bg_alt   = "#0f1a10", -- code block / float background (slightly lifted)
-  bg_h1    = "#10251a", -- H1 heading background wash
-  bg_h2    = "#0f1f17", -- H2 heading background wash
-  green    = "#33ff66", -- primary phosphor green (body text)
-  green_hi = "#9dffb8", -- bright green (strong emphasis)
-  green_lo = "#1f9f44", -- dim green (punctuation / conceal / borders)
+  -- Phosphor base, dialed back: softer/less-neon green on a nearly neutral
+  -- dark terminal background (less overt green cast than a literal C64 CRT).
+  bg       = "#0c0d0c", -- near-neutral charcoal (very faint green cast)
+  bg_alt   = "#141814", -- code block / float background (barely lifted)
+  bg_h1    = "#16241c", -- H1 heading background wash (muted)
+  bg_h2    = "#141e18", -- H2 heading background wash (muted)
+  green    = "#7dc98f", -- primary phosphor green (body) — softened, warmer
+  green_hi = "#a8e6ba", -- bright green (strong emphasis)
+  green_lo = "#4f8a63", -- dim green (punctuation / conceal / borders)
 
   -- Modern accent set (readable on the dark green-tinted bg)
   cyan     = "#4fe3d0", -- headings / structure
@@ -126,7 +127,7 @@ local function apply_c64()
 
   -- Annotated spans (text that has a sidecar note). A soft highlight behind
   -- the span, like a highlighter swipe, plus a float used by the popover.
-  set("NotesAnnotation", { bg = "#243024", fg = C64.gold })
+  set("NotesAnnotation", { bg = "#2a2821", fg = C64.gold })
   set("NotesSign", { fg = C64.gold }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.cyan })
