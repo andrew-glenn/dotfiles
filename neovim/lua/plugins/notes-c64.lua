@@ -39,11 +39,11 @@ local C64 = {
   -- Lime tiers anchored to the terminal's own green. Body matches the ZSH/
   -- p10k prompt green (Kitty hacker theme color2 #78e038); the bright tier
   -- runs toward color10 #90f050 and a touch beyond so bold/headings pop.
-  green    = "#90f050", -- body text — a touch brighter than prompt green (Kitty color10)
-  green_hi = "#bdff72", -- bright lime: headings / strong emphasis (pops)
-  green_md = "#a6f85e", -- medium-bright lime: structure
-  green_lo = "#5fa82e", -- dim lime: punctuation / conceal / borders / muted
-  green_dim = "#477f24", -- dimmest lime: comments / meta
+  green    = "#aaff5c", -- body text — bright lime
+  green_hi = "#d2ff86", -- bright lime: headings / strong emphasis (pops)
+  green_md = "#bcff6e", -- medium-bright lime: structure
+  green_lo = "#74c23c", -- dim lime: punctuation / conceal / borders / muted
+  green_dim = "#58962e", -- dimmest lime: comments / meta
 
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
