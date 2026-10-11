@@ -55,6 +55,13 @@ local C64 = {
   cyan     = "#00e5ff", -- headings / strong / emphasis
   cyan_hi  = "#7bf2ff", -- brightest cyan (H1 / strong)
   cyan_lo  = "#15a3b3", -- dim cyan (lower headings / subtle emphasis)
+
+  -- Note channel: a warm amber/orange family, deliberately NEITHER green nor
+  -- cyan, so sidecar annotations / gutter / popover read as their own layer.
+  note      = "#ffb454", -- note accent (gutter pipe, popover border/title)
+  note_hi   = "#ffd9a0", -- bright note text (annotation fg / popover title)
+  note_bg   = "#4a2f0a", -- annotation swipe background (deep amber)
+  note_pbg  = "#1c140a", -- popover background (dark warm)
 }
 
 local function apply_c64()
@@ -137,14 +144,14 @@ local function apply_c64()
   -- Personal `// ...` margin notes (see enter_c64 for the syntax match).
   set("NotesAside", { fg = C64.aside, italic = true })
 
-  -- Annotated spans (text that has a sidecar note). A clearly-visible lime
-  -- highlighter swipe: lifted lime-tinted background with dark text on top,
-  -- like a real highlighter mark, so annotated text is obvious.
-  set("NotesAnnotation", { bg = "#0f4a1a", fg = "#d6ffdb", bold = true })
-  set("NotesSign", { fg = C64.amber }) -- gutter pipe marking an annotated line
-  set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
-  set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.green_md })
-  set("NotesPopoverTitle",  { bg = C64.bg_alt, fg = C64.green_hi, bold = true })
+  -- Note channel (warm amber — NOT green, NOT cyan) so annotations read as a
+  -- distinct layer. Annotation = highlighter swipe (deep amber bg, bright warm
+  -- text); gutter pipe, popover border/title all share the amber accent.
+  set("NotesAnnotation", { bg = C64.note_bg, fg = C64.note_hi, bold = true })
+  set("NotesSign", { fg = C64.note }) -- gutter pipe marking an annotated line
+  set("NotesPopover",       { bg = C64.note_pbg, fg = C64.note_hi })
+  set("NotesPopoverBorder", { bg = C64.note_pbg, fg = C64.note })
+  set("NotesPopoverTitle",  { bg = C64.note_pbg, fg = C64.note_hi, bold = true })
 end
 
 -- Add the `// ...` aside highlight to the current buffer.
