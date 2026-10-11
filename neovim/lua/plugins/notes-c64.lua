@@ -30,10 +30,11 @@ local C64 = {
   -- differentiated by green BRIGHTNESS tiers + bold/italic, so it reads like a
   -- monochrome terminal — with only a couple of restrained accents (links,
   -- asides) for scanability.
-  bg       = "#010301", -- near-true black
-  bg_alt   = "#06100a", -- code block / float background (lifted black-green)
-  bg_h1    = "#0b1f14", -- H1 heading background wash
-  bg_h2    = "#081811", -- H2 heading background wash
+  bg       = "#000000", -- true black
+  bg_alt   = "#050a07", -- code block / float bg: barely-lifted black so code
+                        -- blocks are distinguishable without greying the page
+  bg_h1    = "#0a1a11", -- H1 heading background wash
+  bg_h2    = "#07140d", -- H2 heading background wash
 
   -- Green brightness tiers (the whole "palette" is really these):
   green    = "#46c266", -- body text — calmer phosphor green
