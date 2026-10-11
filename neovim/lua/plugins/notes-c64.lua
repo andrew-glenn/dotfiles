@@ -121,6 +121,45 @@ local function apply_c64()
   set("RenderMarkdownTableRow",  { fg = C64.green })
 end
 
+-- Opt-out switch: set `vim.g.notes_c64_autozen = false` (e.g. in a local
+-- config) to keep the colors/spell tweaks but skip auto zen-mode.
+local function autozen_enabled()
+  return vim.g.notes_c64_autozen ~= false
+end
+
+-- Is zen-mode currently open? folke/zen-mode exposes this via its view module.
+local function zen_is_open()
+  local ok, view = pcall(require, "zen-mode.view")
+  return ok and view.is_open ~= nil and view.is_open()
+end
+
+-- Open zen-mode if it is available and not already open. Deferred slightly so
+-- it runs after the buffer/window have settled (zen-mode creates a new window).
+local function open_zen()
+  if not autozen_enabled() then
+    return
+  end
+  -- Skip in headless / no real UI (tests, --headless), where zen-mode's
+  -- floating window is pointless and can error.
+  if #vim.api.nvim_list_uis() == 0 then
+    return
+  end
+  vim.schedule(function()
+    local ok, zen = pcall(require, "zen-mode")
+    if ok and not zen_is_open() then
+      pcall(zen.open)
+    end
+  end)
+end
+
+local function close_zen()
+  if zen_is_open() then
+    pcall(function()
+      require("zen-mode").close()
+    end)
+  end
+end
+
 -- Track whether we've swapped into C64 mode so we can restore on leaving notes.
 local saved_colorscheme = nil
 
@@ -132,9 +171,11 @@ local function enter_c64()
   vim.opt_local.cursorline = true
   vim.opt_local.spell = true
   vim.opt_local.conceallevel = 2
+  open_zen()
 end
 
 local function leave_c64()
+  close_zen()
   if saved_colorscheme then
     pcall(vim.cmd.colorscheme, saved_colorscheme)
     saved_colorscheme = nil
@@ -158,12 +199,20 @@ return {
     },
   },
 
-  -- 2) Zen reading mode already exists (zen.lua); nudge nicer defaults for md.
+  -- 2) Zen reading mode: nicer defaults for markdown, and re-apply the C64
+  --    palette inside zen's window (zen can reset window-local highlights).
   {
     "folke/zen-mode.nvim",
     optional = true,
     opts = {
-      window = { width = 92, options = { number = false, relativenumber = false } },
+      window = {
+        width = 92,
+        options = { number = false, relativenumber = false, signcolumn = "no" },
+      },
+      on_open = function()
+        -- Re-assert our highlights once zen has built its window.
+        apply_c64()
+      end,
     },
   },
 
@@ -173,21 +222,27 @@ return {
     opts = function()
       local grp = vim.api.nvim_create_augroup("NotesC64", { clear = true })
 
-      -- Apply / restore the C64 overlay when entering/leaving notes markdown.
+      -- Decide state from whatever buffer we just entered. This is more
+      -- robust than a separate BufLeave handler: moving *between* notes files
+      -- keeps zen/colors (no flicker), and only leaving to a non-notes buffer
+      -- tears them down. zen-mode's own float buffers are ignored so its
+      -- windowing doesn't trip the "left notes" branch.
+      local function is_notes_markdown(buf)
+        return vim.bo[buf].filetype == "markdown"
+          and is_in_notes(vim.api.nvim_buf_get_name(buf))
+      end
+
       vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter" }, {
         group = grp,
-        pattern = "*.md",
         callback = function(ev)
-          if vim.bo[ev.buf].filetype == "markdown" and is_in_notes(vim.api.nvim_buf_get_name(ev.buf)) then
-            enter_c64()
+          local bt = vim.bo[ev.buf].buftype
+          -- Ignore special/float buffers (zen scratch, pickers, help, etc.).
+          if bt ~= "" then
+            return
           end
-        end,
-      })
-      vim.api.nvim_create_autocmd("BufLeave", {
-        group = grp,
-        pattern = "*.md",
-        callback = function(ev)
-          if is_in_notes(vim.api.nvim_buf_get_name(ev.buf)) then
+          if is_notes_markdown(ev.buf) then
+            enter_c64()
+          else
             leave_c64()
           end
         end,
@@ -213,6 +268,24 @@ return {
           if tok then tb.live_grep({ cwd = NOTES_DIR }) end
         end
       end, { desc = "Grep notes vault" })
+
+      -- Toggle auto zen-mode for notes on the fly, and reflect it on the
+      -- current buffer immediately if it is a notes markdown file.
+      vim.keymap.set("n", "<leader>uz", function()
+        vim.g.notes_c64_autozen = not autozen_enabled()
+        local on = autozen_enabled()
+        vim.notify("Notes auto zen-mode: " .. (on and "ON" or "OFF"))
+        if is_notes_markdown(vim.api.nvim_get_current_buf()) then
+          local ok, zen = pcall(require, "zen-mode")
+          if ok then
+            if on then
+              open_zen()
+            else
+              close_zen()
+            end
+          end
+        end
+      end, { desc = "Toggle notes auto zen-mode" })
     end,
   },
 }
