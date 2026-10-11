@@ -31,19 +31,21 @@ local C64 = {
   -- monochrome terminal — with only a couple of restrained accents (links,
   -- asides) for scanability.
   bg       = "#000000", -- true black
-  bg_alt   = "#050a07", -- code block / float bg: barely-lifted black so code
+  bg_alt   = "#04100a", -- code block / float bg: barely-lifted black so code
                         -- blocks are distinguishable without greying the page
-  bg_h1    = "#0a1a11", -- H1 heading background wash
-  bg_h2    = "#07140d", -- H2 heading background wash
+  bg_h1    = "#07220f", -- H1 heading background wash (cool green)
+  bg_h2    = "#05180b", -- H2 heading background wash (cool green)
 
   -- Lime tiers anchored to the terminal's own green. Body matches the ZSH/
   -- p10k prompt green (Kitty hacker theme color2 #78e038); the bright tier
   -- runs toward color10 #90f050 and a touch beyond so bold/headings pop.
-  green    = "#aaff5c", -- body text — bright lime
-  green_hi = "#d2ff86", -- bright lime: headings / strong emphasis (pops)
-  green_md = "#bcff6e", -- medium-bright lime: structure
-  green_lo = "#74c23c", -- dim lime: punctuation / conceal / borders / muted
-  green_dim = "#58962e", -- dimmest lime: comments / meta
+  -- Anchored to "Matrix bright" green (#11FF25). Tiers hold the same cool
+  -- green hue; the top tier is lifted toward white-green so bold/headings pop.
+  green    = "#11ff25", -- body text — Matrix bright green
+  green_hi = "#7dff88", -- bright: headings / strong emphasis (lifted, pops)
+  green_md = "#45ff55", -- medium-bright: structure
+  green_lo = "#0fb01c", -- dim: punctuation / conceal / borders / muted
+  green_dim = "#0c8016", -- dimmest: comments / meta
 
   -- Restrained accents (the only non-green hues):
   amber    = "#d8a657", -- links / note gutter (the classic "only link has color")
@@ -133,7 +135,7 @@ local function apply_c64()
   -- Annotated spans (text that has a sidecar note). A clearly-visible lime
   -- highlighter swipe: lifted lime-tinted background with dark text on top,
   -- like a real highlighter mark, so annotated text is obvious.
-  set("NotesAnnotation", { bg = "#2d4f14", fg = "#e6ffc0", bold = true })
+  set("NotesAnnotation", { bg = "#0f4a1a", fg = "#d6ffdb", bold = true })
   set("NotesSign", { fg = C64.amber }) -- gutter pipe marking an annotated line
   set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
   set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.green_md })
