@@ -123,6 +123,13 @@ local function apply_c64()
 
   -- Personal `// ...` margin notes (see enter_c64 for the syntax match).
   set("NotesAside", { fg = C64.aside, italic = true })
+
+  -- Annotated spans (text that has a sidecar note). A soft highlight behind
+  -- the span, like a highlighter swipe, plus a float used by the popover.
+  set("NotesAnnotation", { bg = "#243024", fg = C64.gold })
+  set("NotesPopover",       { bg = C64.bg_alt, fg = C64.green })
+  set("NotesPopoverBorder", { bg = C64.bg_alt, fg = C64.cyan })
+  set("NotesPopoverTitle",  { bg = C64.bg_alt, fg = C64.cyan_hi, bold = true })
 end
 
 -- Add the `// ...` aside highlight to the current buffer.
@@ -185,6 +192,10 @@ end
 -- Track whether we've swapped into C64 mode so we can restore on leaving notes.
 local saved_colorscheme = nil
 
+-- Forward declaration: defined with the annotation subsystem below, but called
+-- here so opening a notes doc rebuilds its highlight anchors from the sidecar.
+local refresh_note_anchors
+
 local function enter_c64()
   if not saved_colorscheme then
     saved_colorscheme = vim.g.colors_name
@@ -194,6 +205,9 @@ local function enter_c64()
   vim.opt_local.cursorline = true
   vim.opt_local.spell = true
   vim.opt_local.conceallevel = 2
+  if refresh_note_anchors then
+    refresh_note_anchors(0)
+  end
   open_zen()
 end
 
@@ -230,16 +244,30 @@ end
 -- Uses the '< and '> marks, so this is meant to be called from a mapping that
 -- fires while a visual selection is active (or just after it).
 local function get_visual_selection()
-  local srow = vim.fn.line("'<")
-  local erow = vim.fn.line("'>")
+  local spos = vim.fn.getpos("'<") -- {bufnum, lnum, col, off}
+  local epos = vim.fn.getpos("'>")
+  local srow, scol = spos[2], spos[3]
+  local erow, ecol = epos[2], epos[3]
   if srow == 0 or erow == 0 then
     return nil
   end
-  if srow > erow then
-    srow, erow = erow, srow
+  -- Normalize so start precedes end.
+  if srow > erow or (srow == erow and scol > ecol) then
+    srow, scol, erow, ecol = erow, ecol, srow, scol
   end
   local lines = vim.api.nvim_buf_get_lines(0, srow - 1, erow, false)
-  return { srow = srow, erow = erow, lines = lines }
+  -- Clamp end col to the line length (handles linewise/$ selections).
+  local lastlen = #(lines[#lines] or "")
+  if ecol > lastlen + 1 then
+    ecol = lastlen + 1
+  end
+  return {
+    srow = srow,
+    scol = scol, -- 1-based byte col of first selected char
+    erow = erow,
+    ecol = ecol, -- 1-based byte col of last selected char (inclusive)
+    lines = lines,
+  }
 end
 
 -- Append a note entry to the sidecar for the current buffer's doc.
@@ -283,7 +311,15 @@ local function add_sidecar_note()
       push("")
     end
 
+    -- Precise, machine-readable anchor (invisible in rendered markdown).
+    -- Format: row,col-row,col  (1-based, end col inclusive).
+    local anchor = string.format(
+      "<!-- anchor: %d,%d-%d,%d -->",
+      sel.srow, sel.scol, sel.erow, sel.ecol
+    )
+
     push("## " .. range .. "  ·  " .. stamp)
+    push(anchor)
     push("")
     for _, l in ipairs(sel.lines) do
       push("> " .. l)
@@ -308,6 +344,10 @@ local function add_sidecar_note()
       return
     end
     vim.notify("Note added → " .. vim.fn.fnamemodify(side, ":t") .. " (" .. range .. ")")
+    -- Light up the new span immediately.
+    if refresh_note_anchors then
+      refresh_note_anchors(0)
+    end
   end)
 end
 
@@ -321,6 +361,269 @@ local function open_sidecar()
   local side = sidecar_path(doc)
   -- Open in a vertical split so you keep the doc in view.
   vim.cmd("vsplit " .. vim.fn.fnameescape(side))
+end
+
+-- ---------------------------------------------------------------------------
+-- Annotation subsystem: parse the sidecar, mark spans with extmarks, and
+-- surface note content in an on-demand popover. Jump + list round it out.
+-- ---------------------------------------------------------------------------
+
+local ns = vim.api.nvim_create_namespace("notes_c64_annotations")
+-- Per-buffer cache of parsed notes, keyed by bufnr: list of
+--   { srow, scol, erow, ecol, range, stamp, quote={..}, body={..}, mark_id }
+local buf_notes = {}
+
+-- Parse a sidecar file into a list of note tables. Tolerant of entries that
+-- predate the precise anchor (falls back to the L<a>-<b> line range).
+local function parse_sidecar(side)
+  if vim.fn.filereadable(side) == 0 then
+    return {}
+  end
+  local lines = vim.fn.readfile(side)
+  local notes, cur = {}, nil
+  local function flush()
+    if cur then
+      notes[#notes + 1] = cur
+      cur = nil
+    end
+  end
+  for _, line in ipairs(lines) do
+    local range = line:match("^##%s+(.-)%s+·")
+    if range then
+      flush()
+      cur = { range = range, stamp = line:match("·%s+(.+)%s*$"), quote = {}, body = {} }
+      -- default line range from the "L3-4" header
+      local a, b = range:match("^L(%d+)%-?(%d*)")
+      if a then
+        cur.srow = tonumber(a)
+        cur.erow = tonumber(b ~= "" and b or a)
+        cur.scol, cur.ecol = 1, -1 -- whole-line fallback
+      end
+    elseif cur then
+      local ar, ac, br, bc = line:match("^<!%-%- anchor:%s*(%d+),(%d+)%-(%d+),(%d+)%s*%-%->")
+      if ar then
+        cur.srow, cur.scol = tonumber(ar), tonumber(ac)
+        cur.erow, cur.ecol = tonumber(br), tonumber(bc)
+      elseif line:match("^>%s?") then
+        cur.quote[#cur.quote + 1] = line:gsub("^>%s?", "")
+      elseif line ~= "" then
+        cur.body[#cur.body + 1] = line
+      end
+    end
+  end
+  flush()
+  return notes
+end
+
+-- Rebuild extmark highlights for a doc buffer from its sidecar.
+refresh_note_anchors = function(buf)
+  buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
+  local doc = vim.api.nvim_buf_get_name(buf)
+  if doc == "" then
+    return
+  end
+  local notes = parse_sidecar(sidecar_path(doc))
+  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  local nlines = vim.api.nvim_buf_line_count(buf)
+  for _, n in ipairs(notes) do
+    if n.srow and n.srow >= 1 and n.srow <= nlines then
+      local erow = math.min(n.erow or n.srow, nlines)
+      local srow0, erow0 = n.srow - 1, erow - 1
+      local srcline = vim.api.nvim_buf_get_lines(buf, srow0, srow0 + 1, false)[1] or ""
+      local endline = vim.api.nvim_buf_get_lines(buf, erow0, erow0 + 1, false)[1] or ""
+      local scol0 = (n.scol and n.scol > 0) and math.min(n.scol - 1, #srcline) or 0
+      local ecol0 = (n.ecol and n.ecol > 0) and math.min(n.ecol, #endline) or #endline
+      local ok, id = pcall(vim.api.nvim_buf_set_extmark, buf, ns, srow0, scol0, {
+        end_row = erow0,
+        end_col = ecol0,
+        hl_group = "NotesAnnotation",
+        hl_mode = "combine",
+        sign_text = nil,
+        priority = 200,
+      })
+      if ok then
+        n.mark_id = id
+      end
+    end
+  end
+  buf_notes[buf] = notes
+end
+
+-- Notes whose range covers a given 1-based line (uses live extmark positions
+-- when available so in-session edits are respected).
+local function notes_at_line(buf, lnum)
+  local hits = {}
+  for _, n in ipairs(buf_notes[buf] or {}) do
+    local srow, erow = n.srow, n.erow or n.srow
+    if n.mark_id then
+      local pos = vim.api.nvim_buf_get_extmark_by_id(buf, ns, n.mark_id, { details = true })
+      if pos and pos[1] then
+        srow = pos[1] + 1
+        erow = (pos[3] and pos[3].end_row or pos[1]) + 1
+      end
+    end
+    if srow and lnum >= srow and lnum <= erow then
+      hits[#hits + 1] = n
+    end
+  end
+  return hits
+end
+
+-- Build the float's text lines from one or more notes at the cursor.
+local function popover_lines(notes)
+  local out = {}
+  for i, n in ipairs(notes) do
+    if i > 1 then
+      out[#out + 1] = "─────────────"
+    end
+    out[#out + 1] = "▍ " .. (n.range or "?") .. "  ·  " .. (n.stamp or "")
+    for _, q in ipairs(n.quote) do
+      out[#out + 1] = "│ " .. q
+    end
+    if #n.quote > 0 then
+      out[#out + 1] = ""
+    end
+    for _, b in ipairs(n.body) do
+      out[#out + 1] = b
+    end
+  end
+  return out
+end
+
+-- Show the popover for notes covering the cursor line.
+local function show_popover()
+  local buf = vim.api.nvim_get_current_buf()
+  local lnum = vim.api.nvim_win_get_cursor(0)[1]
+  local hits = notes_at_line(buf, lnum)
+  if #hits == 0 then
+    vim.notify("No note on this line.", vim.log.levels.INFO)
+    return
+  end
+  local lines = popover_lines(hits)
+  local width = 0
+  for _, l in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(l))
+  end
+  width = math.min(math.max(width + 2, 20), 80)
+
+  local pbuf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(pbuf, 0, -1, false, lines)
+  vim.bo[pbuf].filetype = "markdown"
+  vim.bo[pbuf].modifiable = false
+
+  local win = vim.api.nvim_open_win(pbuf, false, {
+    relative = "cursor",
+    row = 1,
+    col = 0,
+    width = width,
+    height = math.min(#lines, 16),
+    style = "minimal",
+    border = "rounded",
+    title = " note ",
+    title_pos = "center",
+  })
+  vim.wo[win].winhighlight =
+    "Normal:NotesPopover,FloatBorder:NotesPopoverBorder,FloatTitle:NotesPopoverTitle"
+  vim.wo[win].conceallevel = 2
+  vim.wo[win].wrap = true
+
+  -- Dismiss on the next cursor move or buffer leave.
+  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
+    once = true,
+    callback = function()
+      if vim.api.nvim_win_is_valid(win) then
+        vim.api.nvim_win_close(win, true)
+      end
+    end,
+  })
+end
+
+-- Jump to the next/prev annotated range relative to the cursor.
+local function jump_note(dir)
+  local buf = vim.api.nvim_get_current_buf()
+  local cur = vim.api.nvim_win_get_cursor(0)[1]
+  local rows = {}
+  for _, n in ipairs(buf_notes[buf] or {}) do
+    local srow = n.srow
+    if n.mark_id then
+      local pos = vim.api.nvim_buf_get_extmark_by_id(buf, ns, n.mark_id, {})
+      if pos and pos[1] then
+        srow = pos[1] + 1
+      end
+    end
+    if srow then
+      rows[#rows + 1] = srow
+    end
+  end
+  table.sort(rows)
+  local target
+  if dir > 0 then
+    for _, r in ipairs(rows) do
+      if r > cur then
+        target = r
+        break
+      end
+    end
+    target = target or rows[1] -- wrap
+  else
+    for i = #rows, 1, -1 do
+      if rows[i] < cur then
+        target = rows[i]
+        break
+      end
+    end
+    target = target or rows[#rows] -- wrap
+  end
+  if target then
+    vim.api.nvim_win_set_cursor(0, { target, 0 })
+    vim.cmd("normal! zz")
+  else
+    vim.notify("No notes to jump to.", vim.log.levels.INFO)
+  end
+end
+
+-- List all notes for the current doc in the snacks picker; Enter jumps.
+local function list_notes()
+  local buf = vim.api.nvim_get_current_buf()
+  local notes = buf_notes[buf] or {}
+  if #notes == 0 then
+    vim.notify("No notes for this doc.", vim.log.levels.INFO)
+    return
+  end
+  local items = {}
+  for _, n in ipairs(notes) do
+    local preview = (n.body[1] or ""):sub(1, 60)
+    items[#items + 1] = {
+      text = (n.range or "?") .. "  " .. preview,
+      lnum = n.srow or 1,
+      note = n,
+    }
+  end
+  local ok, snacks = pcall(require, "snacks")
+  if ok and snacks.picker then
+    snacks.picker.pick({
+      title = "Notes in this doc",
+      items = items,
+      format = function(item)
+        return { { item.text, "NotesPopover" } }
+      end,
+      confirm = function(picker, item)
+        picker:close()
+        if item and item.lnum then
+          vim.api.nvim_win_set_cursor(0, { item.lnum, 0 })
+          vim.cmd("normal! zz")
+        end
+      end,
+    })
+  else
+    -- Fallback: quickfix list.
+    local qf = {}
+    for _, it in ipairs(items) do
+      qf[#qf + 1] = { bufnr = buf, lnum = it.lnum, text = it.text }
+    end
+    vim.fn.setqflist(qf, "r")
+    vim.cmd("copen")
+  end
 end
 
 return {
@@ -423,6 +726,21 @@ return {
       vim.keymap.set("n", "<leader>no", function()
         open_sidecar()
       end, { desc = "Open notes sidecar" })
+      -- Popover: surface the note(s) covering the cursor line.
+      vim.keymap.set("n", "<leader>np", function()
+        show_popover()
+      end, { desc = "Peek note popover" })
+      -- Jump between annotated ranges.
+      vim.keymap.set("n", "]n", function()
+        jump_note(1)
+      end, { desc = "Next note" })
+      vim.keymap.set("n", "[n", function()
+        jump_note(-1)
+      end, { desc = "Prev note" })
+      -- List all notes for this doc (snacks picker); Enter jumps.
+      vim.keymap.set("n", "<leader>nl", function()
+        list_notes()
+      end, { desc = "List notes in doc" })
 
       -- Toggle auto zen-mode for notes on the fly, and reflect it on the
       -- current buffer immediately if it is a notes markdown file.
