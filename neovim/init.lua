@@ -14,9 +14,24 @@ vim.cmd([[hi CursorLine cterm=underline gui=underline]])
 --highlight(0, "CursorLine", { bg = grey62 })
 
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = "markdown",
+  pattern = { "markdown", "markdown.mdx" },
   callback = function()
-    vim.opt_local.textwidth = 90
+    -- Soft wrap for long-form prose: wrap visually at word boundaries and keep
+    -- continuation lines indented, so nothing is rewritten on disk.
     vim.opt_local.wrap = true
+    vim.opt_local.linebreak = true
+    vim.opt_local.breakindent = true
+    vim.opt_local.showbreak = "↪ "
+
+    -- Move by visual line when wrapped, so j/k behave intuitively in long paragraphs.
+    vim.keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, buffer = true })
+    vim.keymap.set("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, buffer = true })
+
+    -- textwidth is kept only so `gq` can reflow a paragraph on demand.
+    -- The markdown ftplugin adds "t" to formatoptions, which auto-hard-wraps
+    -- while typing and silently splits long table rows and mermaid lines.
+    vim.opt_local.textwidth = 90
+    vim.opt_local.formatoptions:remove("t")
+    vim.opt_local.formatoptions:remove("a")
   end,
 })

@@ -1,23 +1,25 @@
 -- Autocmds are automatically loaded on the VeryLazy event
 -- Default autocmds that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua
---
--- Add any additional autocmds here
--- with `vim.api.nvim_create_autocmd`
---
--- Or remove existing autocmds by their group name (which is prefixed with `lazyvim_` for the defaults)
--- e.g. vim.api.nvim_del_augroup_by_name("lazyvim_wrap_spell")
 
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "markdown",
-  callback = function()
-    vim.cmd.colorscheme("kanagawa-wave")
-  end,
-})
+-- ─── Per-filetype colorscheme ────────────────────────────────────────
+-- Uses BufEnter + FileType so every buffer switch re-evaluates.
+-- BufEnter handles navigation between existing buffers.
+-- FileType handles initial file open (ft isn't set yet at BufEnter time).
+local prose_scheme = "kanagawa-wave"
+local default_scheme = "moonfly"
 
-vim.api.nvim_create_autocmd("BufLeave", {
-  callback = function()
-    if vim.bo.filetype == "markdown" then
-      vim.cmd.colorscheme("moonfly")
-    end
-  end,
+local function apply_colorscheme()
+  local ft = vim.bo.filetype
+  if ft == "" then
+    return
+  end
+  local target = (ft == "markdown" or ft == "markdown.mdx") and prose_scheme or default_scheme
+  if vim.g.colors_name ~= target then
+    vim.cmd.colorscheme(target)
+  end
+end
+
+vim.api.nvim_create_autocmd({ "BufEnter", "FileType" }, {
+  group = vim.api.nvim_create_augroup("filetype_colorscheme", { clear = true }),
+  callback = apply_colorscheme,
 })
