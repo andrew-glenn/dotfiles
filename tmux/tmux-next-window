@@ -1,0 +1,40 @@
+#!/bin/bash
+# tmux-next-window: cycle to next non-busy window in the current session.
+# A window is "busy" if @busy is set to 1.
+# If all windows are busy (or only current is non-busy), does nothing.
+set -euo pipefail
+
+SESS="$(tmux display-message -p '#{session_name}')"
+CURRENT="$(tmux display-message -p '#{window_index}')"
+
+# Get all window indices in order
+ALL_WINDOWS=()
+while IFS= read -r idx; do
+  ALL_WINDOWS+=("$idx")
+done < <(tmux list-windows -t "$SESS" -F '#{window_index}')
+
+NUM=${#ALL_WINDOWS[@]}
+[[ $NUM -le 1 ]] && exit 0
+
+# Find current position in the array
+POS=0
+for i in "${!ALL_WINDOWS[@]}"; do
+  if [[ "${ALL_WINDOWS[$i]}" == "$CURRENT" ]]; then
+    POS=$i
+    break
+  fi
+done
+
+# Cycle through windows starting from next, wrapping around
+for ((offset=1; offset<NUM; offset++)); do
+  IDX=$(( (POS + offset) % NUM ))
+  WIN="${ALL_WINDOWS[$IDX]}"
+
+  BUSY="$(tmux show-options -wv -t "$SESS:$WIN" @busy 2>/dev/null || echo "0")"
+  if [[ "$BUSY" != "1" ]]; then
+    tmux select-window -t "$SESS:$WIN"
+    exit 0
+  fi
+done
+
+# All other windows are busy — stay put
