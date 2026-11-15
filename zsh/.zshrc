@@ -14,6 +14,10 @@ setopt HIST_VERIFY
 # Everything below is interactive-only.
 [[ -o interactive ]] || return
 
+# Force emacs keymap so ^R history search works.
+# (zsh picks viins when EDITOR is vim/nvim, where ^R is unbound.)
+bindkey -e
+
 (( $+commands[nvim] )) && export EDITOR=nvim || export EDITOR=vim
 
 # p10k instant prompt (must be first — before any console output)
@@ -202,6 +206,22 @@ sp() {
   [[ -n "$TMUX" ]] && tmux switch-client -t scratch:sp || tmux attach -t scratch:sp
 }
 (( $+commands[bat] )) && alias cat="bat" || { (( $+commands[batcat] )) && alias cat="batcat" }
+
+# fzf: fuzzy ^R history + ^T file / Alt-C dir, with preview and color
+if (( $+commands[fzf] )); then
+  source /usr/share/doc/fzf/examples/key-bindings.zsh 2>/dev/null \
+    || source /usr/share/fzf/key-bindings.zsh 2>/dev/null
+  source /usr/share/doc/fzf/examples/completion.zsh 2>/dev/null \
+    || source /usr/share/fzf/completion.zsh 2>/dev/null
+
+  export FZF_DEFAULT_OPTS="
+    --height=60% --layout=reverse --border=rounded --info=inline
+    --color=fg:#c0caf5,bg:-1,hl:#7aa2f7
+    --color=fg+:#ffffff,bg+:#283457,hl+:#7dcfff
+    --color=info:#7aa2f7,prompt:#bb9af7,pointer:#f7768e
+    --color=marker:#9ece6a,spinner:#9ece6a,header:#565f89"
+  export FZF_CTRL_R_OPTS="--sort --exact --prompt='history> '"
+fi
 
 # refresh prompt immediately on directory change (useful for zle widgets that cd)
 _chpwd_refresh_prompt() { zle && zle reset-prompt }
