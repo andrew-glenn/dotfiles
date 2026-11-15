@@ -280,6 +280,8 @@ env_vars=()
   -e ANTHROPIC_VERTEX_PROJECT_ID
 )
 
+[ -n "${ANTHROPIC_BASE_URL:-}" ] && env_vars+=(-e ANTHROPIC_BASE_URL)
+
 [ "${ssh_auth_forwarded}" = "1" ] && env_vars+=(-e "SSH_AUTH_SOCK=${ssh_agent_target}")
 
 [ -t 0 ] && tty_flag="-it" || tty_flag="-i"
