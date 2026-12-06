@@ -179,9 +179,19 @@ lazygit_stuff() {
     "$config_dir/config.yml"
 }
 
+git_hooks_stuff() {
+  # Use the tracked hooks dir so the author guard (and pre-commit framework
+  # delegate) run on every commit in this repo.
+  git -C "$DOTFILES" config core.hooksPath git_templates/hooks
+  chmod +x "$DOTFILES/git_templates/hooks/pre-commit" \
+    "$DOTFILES/scripts/check-author.sh" 2>/dev/null || true
+}
+
 main() {
   # Populate vendored submodules (powerlevel10k, tmux-menus, tmux-themepack).
   git -C "$DOTFILES" submodule update --init --recursive
+
+  git_hooks_stuff
 
   homebrew_stuff
   archlinux_stuff
