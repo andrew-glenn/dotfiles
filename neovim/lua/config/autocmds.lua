@@ -23,3 +23,11 @@ vim.api.nvim_create_autocmd({ "BufEnter", "FileType" }, {
   group = vim.api.nvim_create_augroup("filetype_colorscheme", { clear = true }),
   callback = apply_colorscheme,
 })
+
+-- ─── Auto-reload markdown files changed externally ───────────────────
+vim.o.autoread = true
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
+  group = vim.api.nvim_create_augroup("md_autoread", { clear = true }),
+  pattern = { "*.md" },
+  command = "checktime",
+})
