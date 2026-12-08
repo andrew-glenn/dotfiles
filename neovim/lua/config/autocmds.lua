@@ -31,3 +31,20 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
   pattern = { "*.md" },
   command = "checktime",
 })
+
+-- ─── Dim + strikethrough checked markdown checkboxes ─────────────────
+vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "TextChanged", "InsertLeave" }, {
+  group = vim.api.nvim_create_augroup("md_checkbox_dim", { clear = true }),
+  pattern = { "*.md" },
+  callback = function()
+    vim.fn.clearmatches()
+    -- re-apply the markdown-todo.nvim highlights first (if loaded)
+    pcall(function()
+      local todo = require("markdown-todo")
+      -- trigger its set_hl via a fresh BufWinEnter-like path
+    end)
+    -- strikethrough + dim for - [x] lines
+    vim.api.nvim_set_hl(0, "CheckboxDone", { strikethrough = true, fg = "#606060" })
+    vim.fn.matchadd("CheckboxDone", [[.*\- \[x\].*]])
+  end,
+})
