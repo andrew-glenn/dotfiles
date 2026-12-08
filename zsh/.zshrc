@@ -1,3 +1,6 @@
+# Escape zombie cwd (deleted directory still held by tmux server)
+[[ ! -d "$PWD" ]] && cd ~
+
 # history
 HISTFILE=~/.zsh_history
 HISTSIZE=50000
