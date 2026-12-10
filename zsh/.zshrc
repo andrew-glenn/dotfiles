@@ -70,8 +70,6 @@ fi
 [[ -f ${HOME}/.local/bin/mise && -f ${DOTFILES_GIT_REPO}/zsh/mise-include.zsh ]] && source ${DOTFILES_GIT_REPO}/zsh/mise-include.zsh
 [ -r ${HOME}/bin/configure-ssh-agent.sh ] && source ${HOME}/bin/configure-ssh-agent.sh
 
-source_if_exists ${HOME}/.zshrc.local
-
 alias ll="ls -lah"
 (( $+commands[lsd] )) && alias ls="lsd"
 (( $+commands[bat] )) && alias cat="bat" || { (( $+commands[batcat] )) && alias cat="batcat" }
@@ -202,7 +200,16 @@ ensure-tunnel() {
   fi
 
   mkdir -p "${HOME}/.ssh/tunnels"
-  AUTOSSH_GATETIME=0 AUTOSSH_PORT=0 AUTOSSH_PIDFILE="${pidfile}" autossh -f -NT "${name}"
+  AUTOSSH_GATETIME=0 AUTOSSH_PORT=0 autossh -NT "${name}" &>/dev/null &
+  disown
+  echo $! > "${pidfile}"
 }
 
 today-notes() { mkdir -p ~/.notes && ${EDITOR:-vim} ~/.notes/$(date +%Y-%m-%d).txt }
+
+# source this last, as per-device automations may depend on functions in here.
+# ex `ensure-tunnels`
+# ex: `ensure-tunnels host1` on a specific device.
+source_if_exists ${HOME}/.zshrc.local 
+
+
