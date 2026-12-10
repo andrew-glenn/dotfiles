@@ -200,7 +200,7 @@ ensure-tunnel() {
   fi
 
   mkdir -p "${HOME}/.ssh/tunnels"
-  AUTOSSH_GATETIME=0 AUTOSSH_PORT=0 autossh -NT "${name}" &>/dev/null &
+  AUTOSSH_GATETIME=0 AUTOSSH_PORT=0 autossh -NT "${name}" </dev/null &>/dev/null &
   disown
   echo $! > "${pidfile}"
 }
