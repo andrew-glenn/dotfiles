@@ -107,9 +107,7 @@ endif
 hi Normal ctermbg=NONE guibg=NONE
 hi NonText ctermbg=NONE
 
-if !exists('g:not_finish_vimplug')
-  colorscheme gruvbox
-endif
+colorscheme molokai 
 
 hi Normal guibg=NONE ctermbg=NONE
 highlight clear SignColumn
