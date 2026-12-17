@@ -22,15 +22,15 @@ _short_hostname() {
 # Add a theme by adding a case here; wire it to a host in _theme_for_host.
 _palette() {
   case "$1" in
-    amber)     printf '%s' "#ffcf8f #8a5a1f #ff9e3b #ffd24a|amber (Mr. Robot)" ;;
-    cyan)      printf '%s' "#b8f0ff #1f5a6a #38d9ff #7cf3ff|cyan (devbox)" ;;
-    pink)      printf '%s' "#ffe0f0 #7a1f52 #ff3aa8 #ff7ac6|hot pink" ;;
-    matrix)    printf '%s' "#c8ffc8 #1f6a2f #39ff5a #86ff9e|matrix green" ;;
-    synthwave) printf '%s' "#f5d0ff #4a2a6a #b06aff #ff6ad5|synthwave" ;;
-    nord)      printf '%s' "#eceff4 #4c566a #88c0d0 #8fbcbb|nord frost" ;;
-    gruvbox)   printf '%s' "#ebdbb2 #7c6f64 #fabd2f #fe8019|gruvbox" ;;
-    blood)     printf '%s' "#ffd6d6 #7a1f1f #ff3b3b #ff7a7a|blood red" ;;
-    *)         printf '%s' "#ffcf8f #8a5a1f #ff9e3b #ffd24a|amber (Mr. Robot)" ;;
+    amber)     printf '%s' "#ff9e3b #8a5a1f #ff9e3b #ffd24a|amber (Mr. Robot)" ;;
+    cyan)      printf '%s' "#38d9ff #1f5a6a #38d9ff #7cf3ff|cyan (devbox)" ;;
+    pink)      printf '%s' "#ff3aa8 #7a1f52 #ff3aa8 #ff7ac6|hot pink" ;;
+    matrix)    printf '%s' "#39ff5a #1f6a2f #39ff5a #86ff9e|matrix green" ;;
+    synthwave) printf '%s' "#b06aff #4a2a6a #b06aff #ff6ad5|synthwave" ;;
+    nord)      printf '%s' "#88c0d0 #4c566a #88c0d0 #8fbcbb|nord frost" ;;
+    gruvbox)   printf '%s' "#fabd2f #7c6f64 #fabd2f #fe8019|gruvbox" ;;
+    blood)     printf '%s' "#ff3b3b #7a1f1f #ff3b3b #ff7a7a|blood red" ;;
+    *)         printf '%s' "#ff9e3b #8a5a1f #ff9e3b #ffd24a|amber (Mr. Robot)" ;;
   esac
 }
 
@@ -73,6 +73,20 @@ EOF
   tmux set -g @c_dim    "$dim"
   tmux set -g @c_accent "$accent"
   tmux set -g @c_actv   "$actv"
+  # Pane dimming: respect current tint mode on theme swap
+  local tint pdim
+  tint="$(tmux show -gv @pane_tint 2>/dev/null)"
+  pdim="$(tmux show -gv @pane_dim 2>/dev/null)"
+  case "$tint" in
+    white) tmux set -g window-active-style "fg=#ffffff,bold" ;;
+    warm)  tmux set -g window-active-style "fg=#f0e0c8" ;;
+    *)     tmux set -g window-active-style "fg=$text" ;;
+  esac
+  if [ "$pdim" = "theme" ]; then
+    tmux set -g window-style "fg=$dim"
+  else
+    tmux set -g window-style "fg=#555555"
+  fi
   tmux set -g display-panes-colour        "$dim"
   tmux set -g display-panes-active-colour "$accent"
   # clock-mode-colour doesn't accept #{format} expansion, so set the concrete
@@ -177,6 +191,61 @@ _toggle_pane_sync() {
   tmux set-window-option -q synchronize-panes "${new}"
   tmux refresh-client -S
   tmux display "Pane Sync: [${new}]"
+}
+
+_toggle_pane_tint() {
+  # Cycle active-pane text: white → warm → theme → white
+  local current text dim
+  current="$(tmux show -gv @pane_tint 2>/dev/null)"
+  text="$(tmux show -gv @c_text 2>/dev/null)"
+  dim="$(_resolve_dim)"
+  case "$current" in
+    warm)
+      tmux set -g window-active-style "fg=$text"
+      tmux set -g window-style "fg=$dim"
+      tmux set -g @pane_tint "theme"
+      tmux display "Pane tint: [theme]"
+      ;;
+    theme)
+      tmux set -g window-active-style "fg=#ffffff,bold"
+      tmux set -g window-style "fg=$dim"
+      tmux set -g @pane_tint "white"
+      tmux display "Pane tint: [white]"
+      ;;
+    *)
+      tmux set -g window-active-style "fg=#f0e0c8"
+      tmux set -g window-style "fg=$dim"
+      tmux set -g @pane_tint "warm"
+      tmux display "Pane tint: [warm]"
+      ;;
+  esac
+}
+
+# Resolve inactive dim color based on @pane_dim mode
+_resolve_dim() {
+  local mode
+  mode="$(tmux show -gv @pane_dim 2>/dev/null)"
+  if [ "$mode" = "theme" ]; then
+    tmux show -gv @c_dim 2>/dev/null
+  else
+    printf '#555555'
+  fi
+}
+
+_toggle_pane_dim() {
+  # Toggle inactive pane dim: grey ↔ theme
+  local current dim
+  current="$(tmux show -gv @pane_dim 2>/dev/null)"
+  if [ "$current" = "theme" ]; then
+    dim="#555555"
+    tmux set -g @pane_dim "grey"
+    tmux display "Pane dim: [grey]"
+  else
+    dim="$(tmux show -gv @c_dim 2>/dev/null)"
+    tmux set -g @pane_dim "theme"
+    tmux display "Pane dim: [theme]"
+  fi
+  tmux set -g window-style "fg=$dim"
 }
 
 _toggle_prefix() {
@@ -618,6 +687,12 @@ case "${1}" in
     ;;
   "zen")
     _zen
+    ;;
+  "pane_tint")
+    _toggle_pane_tint
+    ;;
+  "pane_dim")
+    _toggle_pane_dim
     ;;
   "switcher")
     _switcher
